@@ -61,6 +61,7 @@ import com.simibubi.create.infrastructure.config.AllConfigs;
 import com.simibubi.create.infrastructure.config.CRecipes;
 
 import me.shedaniel.rei.api.client.gui.Renderer;
+import me.shedaniel.rei.api.client.entry.renderer.EntryRendererRegistry;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.forge.REIPluginClient;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
@@ -308,6 +309,11 @@ public class CreateREI implements REIClientPlugin {
 	@Override
 	public String getPluginProviderName() {
 		return ID.toString();
+	}
+
+	@Override
+	public void registerEntryRenderers(EntryRendererRegistry registry) {
+		registry.register(VanillaEntryTypes.FLUID, (entry, last) -> new ReiFluidEntryRenderer(last));
 	}
 
 	@Override
