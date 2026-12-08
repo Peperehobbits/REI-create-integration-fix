@@ -10,6 +10,7 @@ import com.peperehobbits01.rejei.compat.rei.category.sequencedAssembly.ReiSequen
 import com.peperehobbits01.rejei.compat.rei.display.BasinDisplay;
 import com.peperehobbits01.rejei.compat.rei.display.CreateDisplay;
 import com.peperehobbits01.rejei.compat.rei.display.DrainDisplay;
+import com.peperehobbits01.rejei.compat.rei.category.AddonProcessingCategory;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllItems;
 import com.simibubi.create.AllRecipeTypes;
@@ -91,6 +92,7 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.SmokingRecipe;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.fml.ModList;
 import com.simibubi.create.content.processing.sequenced.SequencedRecipe;
 
 @REIPluginClient
@@ -299,6 +301,16 @@ public class CreateREI implements REIClientPlugin {
 				.itemIcon(AllItems.CHROMATIC_COMPOUND.get())
 				.emptyBackground(177, 50)
 				.build("mystery_conversion", MysteriousItemConversionCategory::new);
+
+		if (ModList.get().isLoaded("sliceanddice")) {
+			allCategories.add(new AddonProcessingCategory("slicer", "sliceanddice", "recipe.slicer", "slicer", "cutting"));
+		}
+		if (ModList.get().isLoaded("create_enchantment_industry")) {
+			allCategories.add(new AddonProcessingCategory("enchantment_industry_printing",
+					"create_enchantment_industry", "recipe.printing", "printer", "printing"));
+			allCategories.add(new AddonProcessingCategory("enchantment_industry_grinding",
+					"create_enchantment_industry", "recipe.grinding", "mechanical_grindstone", "grinding"));
+		}
 
 	}
 

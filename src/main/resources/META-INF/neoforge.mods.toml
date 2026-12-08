@@ -41,6 +41,27 @@ versionRange = "[6.0.0,)"
 ordering = "AFTER"
 side = "BOTH"
 
+[[dependencies.${mod_id}]]
+modId = "sliceanddice"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "loconautics"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "create_enchantment_industry"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [modproperties."${mod_id}"]
 catalogueImageIcon = "rejei_icon.png"
 catalogueBackground = "rejei_background.png"
