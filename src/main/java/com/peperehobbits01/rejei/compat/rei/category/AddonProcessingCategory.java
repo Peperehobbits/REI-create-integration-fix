@@ -6,9 +6,11 @@ import java.util.function.Supplier;
 
 import com.peperehobbits01.rejei.compat.rei.EmptyBackground;
 import com.peperehobbits01.rejei.compat.rei.ItemIcon;
+import com.peperehobbits01.rejei.compat.rei.category.animations.AnimatedSlicer;
 import com.peperehobbits01.rejei.compat.rei.display.CreateDisplay;
 import com.peperehobbits01.rejei.util.ReiFluidConverter;
 import com.simibubi.create.Create;
+import com.simibubi.create.content.processing.recipe.ProcessingOutput;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
 import com.simibubi.create.foundation.gui.AllGuiTextures;
 import me.shedaniel.math.Point;
@@ -32,6 +34,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingRecipe<?, ?>> {
 
+	private final ResourceLocation recipeTypeId;
+
 	public AddonProcessingCategory(String categoryPath, String addonId, String titleKey, String iconItemId,
 								   String recipeTypePath) {
 		this(categoryPath, addonId, titleKey, ResourceLocation.fromNamespaceAndPath(addonId, iconItemId),
@@ -41,6 +45,7 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 	private AddonProcessingCategory(String categoryPath, String addonId, String titleKey, ResourceLocation iconId,
 									ResourceLocation recipeTypeId) {
 		super(info(categoryPath, addonId, titleKey, iconId, recipeTypeId));
+		this.recipeTypeId = recipeTypeId;
 	}
 
 	private static Info<ProcessingRecipe<?, ?>> info(String categoryPath, String addonId, String titleKey,
@@ -51,14 +56,18 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 		return new Info<>(
 				id,
 				Component.translatable(addonId + "." + titleKey),
-				new EmptyBackground(177, 80),
+				new EmptyBackground(177, isSlicerType(recipeTypeId) ? 85 : 80),
 				new ItemIcon(icon),
 				() -> recipes(recipeTypeId),
 				List.of(icon),
 				177,
-				80,
+				isSlicerType(recipeTypeId) ? 85 : 80,
 				recipe -> display(recipe, id, recipeTypeId)
 		);
+	}
+
+	private static boolean isSlicerType(ResourceLocation recipeTypeId) {
+		return recipeTypeId.equals(ResourceLocation.fromNamespaceAndPath("sliceanddice", "cutting"));
 	}
 
 	@SuppressWarnings("rawtypes")
@@ -76,6 +85,17 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 			if (holder.value() instanceof ProcessingRecipe<?, ?> recipe)
 				recipes.add(recipe);
 		}
+
+		if (recipes.isEmpty() && recipeTypeId.getNamespace().equals("sliceanddice")) {
+			for (RecipeHolder<?> holder : minecraft.level.getRecipeManager().getRecipes()) {
+				if (!(holder.value() instanceof ProcessingRecipe<?, ?> recipe))
+					continue;
+				ResourceLocation registeredType = BuiltInRegistries.RECIPE_TYPE.getKey(recipe.getType());
+				if (registeredType != null && registeredType.getNamespace().equals("sliceanddice"))
+					recipes.add(recipe);
+			}
+		}
+
 		return recipes;
 	}
 
@@ -116,6 +136,9 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 
 	@Override
 	public List<Widget> setupDisplay(CreateDisplay<ProcessingRecipe<?, ?>> display, Rectangle bounds) {
+		if (isSlicerType(recipeTypeId))
+			return setupSlicerDisplay(display, bounds);
+
 		List<Widget> widgets = new ArrayList<>();
 		widgets.add(Widgets.createRecipeBase(bounds));
 
@@ -124,6 +147,64 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 		addSlots(widgets, display.getOutputEntries(), display.getRecipe(), false, bounds.x + 130, originY + 31, 2);
 		widgets.add(WidgetUtil.textured(AllGuiTextures.JEI_ARROW, bounds.x + 82, originY + 35));
 		return widgets;
+	}
+
+	private List<Widget> setupSlicerDisplay(CreateDisplay<ProcessingRecipe<?, ?>> display, Rectangle bounds) {
+		List<Widget> widgets = new ArrayList<>();
+		ProcessingRecipe<?, ?> recipe = display.getRecipe();
+		widgets.add(Widgets.createRecipeBase(bounds));
+		widgets.add(WidgetUtil.textured(AllGuiTextures.JEI_SHADOW, bounds.x + 61, bounds.y + 52));
+		widgets.add(WidgetUtil.textured(AllGuiTextures.JEI_LONG_ARROW, bounds.x + 52, bounds.y + 61));
+
+		boolean needsBasin = !recipe.getFluidIngredients().isEmpty();
+		AnimatedSlicer slicer = new AnimatedSlicer(needsBasin);
+		slicer.setTool(slicerTool(recipe));
+		slicer.setPos(new Point(bounds.x + bounds.width / 2 - 17, bounds.y + (needsBasin ? 30 : 35)));
+		widgets.add(slicer);
+
+		List<EntryIngredient> inputs = display.getInputEntries();
+		int ingredientCount = recipe.getIngredients().size();
+		for (int index = 0; index < ingredientCount; index++)
+			addSlicerSlot(widgets, inputs.get(index), bounds.x + 27 + index * 19, bounds.y + 56, true, null);
+
+		if (inputs.size() > ingredientCount) {
+			addSlicerSlot(widgets, inputs.get(ingredientCount), bounds.x + 45, bounds.y + 17, true, null);
+		}
+
+		for (int index = ingredientCount + 1; index < inputs.size(); index++) {
+			int inputIndex = index - 1;
+			addSlicerSlot(widgets, inputs.get(index), bounds.x + 27 + inputIndex * 19, bounds.y + 56, true, null);
+		}
+
+		List<EntryIngredient> outputs = display.getOutputEntries();
+		for (int index = 0; index < outputs.size(); index++) {
+			ProcessingOutput output = index < recipe.getRollableResults().size()
+					? recipe.getRollableResults().get(index)
+					: null;
+			addSlicerSlot(widgets, outputs.get(index), bounds.x + 131 + index * 19, bounds.y + 56, false, output);
+		}
+		return widgets;
+	}
+
+	private void addSlicerSlot(List<Widget> widgets, EntryIngredient ingredient, int x, int y, boolean input,
+							   ProcessingOutput output) {
+		Slot slot = Widgets.createSlot(new Point(x + 1, y + 1)).disableBackground();
+		if (input)
+			slot.markInput();
+		else
+			slot.markOutput();
+		slot.entries(ingredient);
+		if (!ingredient.isEmpty() && ingredient.get(0).getType() == VanillaEntryTypes.FLUID) {
+			setFluidRenderRatio(slot);
+			setFluidTooltip(slot);
+		} else if (output != null) {
+			addStochasticTooltip(slot, output);
+		}
+		AllGuiTextures background = output != null && output.getChance() != 1
+				? AllGuiTextures.JEI_CHANCE_SLOT
+				: AllGuiTextures.JEI_SLOT;
+		widgets.add(WidgetUtil.textured(background, x, y));
+		widgets.add(slot);
 	}
 
 	private void addSlots(List<Widget> widgets, List<EntryIngredient> entries, ProcessingRecipe<?, ?> recipe,
