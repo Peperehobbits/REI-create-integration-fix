@@ -311,6 +311,10 @@ public class CreateREI implements REIClientPlugin {
 			allCategories.add(new AddonProcessingCategory("enchantment_industry_grinding",
 					"create_enchantment_industry", "recipe.grinding", "mechanical_grindstone", "grinding"));
 		}
+		if (ModList.get().isLoaded("create_bic_bit")) {
+			allCategories.add(new AddonProcessingCategory("frying",
+					"create_bic_bit", "recipe.frying", "mechanical_fryer", "deep_frying"));
+		}
 
 	}
 

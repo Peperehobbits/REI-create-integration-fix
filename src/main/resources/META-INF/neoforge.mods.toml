@@ -62,6 +62,13 @@ versionRange = "[0,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+[[dependencies.${mod_id}]]
+modId = "create_bic_bit"
+type = "optional"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [modproperties."${mod_id}"]
 catalogueImageIcon = "rejei_icon.png"
 catalogueBackground = "rejei_background.png"

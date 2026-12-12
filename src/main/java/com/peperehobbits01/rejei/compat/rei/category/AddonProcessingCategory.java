@@ -6,12 +6,16 @@ import java.util.function.Supplier;
 
 import com.peperehobbits01.rejei.compat.rei.EmptyBackground;
 import com.peperehobbits01.rejei.compat.rei.ItemIcon;
+import com.peperehobbits01.rejei.compat.rei.category.animations.AnimatedBlazeBurner;
+import com.peperehobbits01.rejei.compat.rei.category.animations.AnimatedFryer;
 import com.peperehobbits01.rejei.compat.rei.category.animations.AnimatedSlicer;
 import com.peperehobbits01.rejei.compat.rei.display.CreateDisplay;
 import com.peperehobbits01.rejei.util.ReiFluidConverter;
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.processing.recipe.ProcessingOutput;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
+import com.simibubi.create.content.processing.recipe.HeatCondition;
 import com.simibubi.create.foundation.gui.AllGuiTextures;
 import me.shedaniel.math.Point;
 import me.shedaniel.math.Rectangle;
@@ -23,6 +27,7 @@ import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import me.shedaniel.rei.api.common.util.EntryIngredients;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -35,6 +40,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
 public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingRecipe<?, ?>> {
 
 	private final ResourceLocation recipeTypeId;
+	private final AnimatedFryer fryer = new AnimatedFryer();
+	private final AnimatedBlazeBurner heater = new AnimatedBlazeBurner();
 
 	public AddonProcessingCategory(String categoryPath, String addonId, String titleKey, String iconItemId,
 								   String recipeTypePath) {
@@ -53,21 +60,28 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 		CategoryIdentifier<CreateDisplay<ProcessingRecipe<?, ?>>> id =
 				CategoryIdentifier.of(Create.asResource(categoryPath));
 		Supplier<ItemStack> icon = () -> new ItemStack(BuiltInRegistries.ITEM.get(iconId));
+		List<Supplier<? extends ItemStack>> catalysts = new ArrayList<>(List.of(icon));
+		if (isFryerType(recipeTypeId))
+			catalysts.add(AllBlocks.BASIN::asStack);
 		return new Info<>(
 				id,
 				Component.translatable(addonId + "." + titleKey),
-				new EmptyBackground(177, isSlicerType(recipeTypeId) ? 85 : 80),
+				new EmptyBackground(177, isFryerType(recipeTypeId) ? 103 : isSlicerType(recipeTypeId) ? 85 : 80),
 				new ItemIcon(icon),
 				() -> recipes(recipeTypeId),
-				List.of(icon),
+				catalysts,
 				177,
-				isSlicerType(recipeTypeId) ? 85 : 80,
+				isFryerType(recipeTypeId) ? 103 : isSlicerType(recipeTypeId) ? 85 : 80,
 				recipe -> display(recipe, id, recipeTypeId)
 		);
 	}
 
 	private static boolean isSlicerType(ResourceLocation recipeTypeId) {
 		return recipeTypeId.equals(ResourceLocation.fromNamespaceAndPath("sliceanddice", "cutting"));
+	}
+
+	private static boolean isFryerType(ResourceLocation recipeTypeId) {
+		return recipeTypeId.equals(ResourceLocation.fromNamespaceAndPath("create_bic_bit", "deep_frying"));
 	}
 
 	@SuppressWarnings("rawtypes")
@@ -136,6 +150,8 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 
 	@Override
 	public List<Widget> setupDisplay(CreateDisplay<ProcessingRecipe<?, ?>> display, Rectangle bounds) {
+		if (isFryerType(recipeTypeId))
+			return setupFryerDisplay(display, bounds);
 		if (isSlicerType(recipeTypeId))
 			return setupSlicerDisplay(display, bounds);
 
@@ -147,6 +163,58 @@ public class AddonProcessingCategory extends CreateRecipeCategory<ProcessingReci
 		addSlots(widgets, display.getOutputEntries(), display.getRecipe(), false, bounds.x + 130, originY + 31, 2);
 		widgets.add(WidgetUtil.textured(AllGuiTextures.JEI_ARROW, bounds.x + 82, originY + 35));
 		return widgets;
+	}
+
+	private List<Widget> setupFryerDisplay(CreateDisplay<ProcessingRecipe<?, ?>> display, Rectangle bounds) {
+		List<Widget> widgets = new ArrayList<>();
+		ProcessingRecipe<?, ?> recipe = display.getRecipe();
+		widgets.add(Widgets.createRecipeBase(bounds));
+
+		int originY = bounds.y + 4;
+		List<EntryIngredient> inputs = display.getInputEntries();
+		int inputOffset = inputs.size() < 3 ? (3 - inputs.size()) * 19 / 2 : 0;
+		for (int index = 0; index < inputs.size(); index++) {
+			addSlicerSlot(widgets, inputs.get(index),
+					bounds.x + 17 + inputOffset + index % 3 * 19,
+					originY + 51 - index / 3 * 19, true, null);
+		}
+
+		List<EntryIngredient> outputs = display.getOutputEntries();
+		for (int index = 0; index < outputs.size(); index++) {
+			int slotX = bounds.x + 142 - (outputs.size() % 2 != 0 && index == outputs.size() - 1
+					? 0 : index % 2 == 0 ? 10 : -9);
+			int slotY = originY + 51 - 19 * (index / 2);
+			ProcessingOutput output = index < recipe.getRollableResults().size()
+					? recipe.getRollableResults().get(index)
+					: null;
+			addSlicerSlot(widgets, outputs.get(index), slotX, slotY, false, output);
+		}
+		return widgets;
+	}
+
+	@Override
+	public void draw(ProcessingRecipe<?, ?> recipe, GuiGraphics graphics, double mouseX, double mouseY) {
+		if (!isFryerType(recipeTypeId))
+			return;
+
+		HeatCondition requiredHeat = recipe.getRequiredHeat();
+		boolean noHeat = requiredHeat == HeatCondition.NONE;
+		int outputCount = recipe.getRollableResults().size() + recipe.getFluidResults().size();
+		int outputRows = (outputCount + 1) / 2;
+		if (outputRows <= 2)
+			AllGuiTextures.JEI_DOWN_ARROW.render(graphics, 136, -19 * (outputRows - 1) + 32);
+
+		(noHeat ? AllGuiTextures.JEI_SHADOW : AllGuiTextures.JEI_LIGHT)
+				.render(graphics, 81, 58 + (noHeat ? 10 : 30));
+		if (!noHeat) {
+			AllGuiTextures.JEI_HEAT_BAR.render(graphics, 4, 80);
+			graphics.drawString(Minecraft.getInstance().font,
+					com.simibubi.create.foundation.utility.CreateLang.translateDirect(requiredHeat.getTranslationKey()),
+					9, 86, requiredHeat.getColor(), false);
+			heater.withHeat(requiredHeat.visualizeAsBlazeBurner())
+					.draw(graphics, getDisplayWidth(null) / 2 + 3, 55);
+		}
+		fryer.draw(graphics, getDisplayWidth(null) / 2 + 3, 34);
 	}
 
 	private List<Widget> setupSlicerDisplay(CreateDisplay<ProcessingRecipe<?, ?>> display, Rectangle bounds) {
